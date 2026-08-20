@@ -18,7 +18,7 @@
 | K8 | Only gates G1 and G2 have ever been granted | `docs/05-governance/authorization-ledger.md` |
 | K9 | **No NAS file has been read, copied, moved, or deleted by any prior session** | `authorization-ledger.md`, `README.md:28` |
 | K10 | Safety doctrine: read-only first, copy-before-delete, dry-run default, human approval, quarantine-not-delete | `ADR-001`, `-002`, `-009`, `-003`, `-011` |
-| K11 | 24 operator decisions and 30 planning findings remain open | `open-decisions.md`, `planning-findings/INVENTORY.md` |
+| K11 | 24 operator decisions and 30 planning findings remain open | `open-decisions.md`, `docs/proposals/planning-findings/INVENTORY.md` |
 | K12 | The Founder's format-grouped structure has **zero precedent** in prior work | Repo-wide grep: 0 matches for `MIGRATED_LEGACY`, `PYTHON_QUARANTINE`, `OTHER_REVIEW` |
 
 ---
