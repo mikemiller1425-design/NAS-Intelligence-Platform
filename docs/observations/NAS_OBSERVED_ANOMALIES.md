@@ -54,3 +54,32 @@ For any **later migration** it matters a great deal:
 3. Record the answer here before `50_MEDIA` is used as a source or destination in any migration plan.
 
 **Do not modify the quota or any NAS configuration to investigate this.** Reading DSM's own reporting is sufficient.
+
+
+---
+
+## OBS-002 — The census "excluded/system" bucket may contain evidence, not junk
+
+| Field | Value |
+| --- | --- |
+| Observed | 2026-08-20, during the M001C census of `00_MIGRATION_CONTROL` |
+| Status | **Unverified — recorded only** |
+| Action taken | **None.** Nothing was read, moved, or deleted |
+
+### Observation
+
+The M001C census reported **1,683 excluded/system files totalling 277.9 MiB** — an average of ~169 KiB per file. That average is **too large for thumbnail caches alone** and is consistent with `.git` object stores.
+
+The census excludes `.git` and `node_modules` alongside `@eaDir`, `#recycle`, `@tmp` and `@sharebin`. That is correct for measuring *user content*, but it means the excluded bucket on a **tooling** share can contain version-control history rather than disposable cache.
+
+### Why it matters
+
+M001A established that the Founder's local `Development` folder could not be reached from the remote environment, so prior NAS work was recovered only from the Git-hosted ancestor. **If `.git` repositories exist on NAS shares, they may hold prior work history that M001A never saw** — which is evidence, not junk.
+
+### Follow-up
+
+1. Read `excluded_system_material.directory_names_encountered` and `file_names_encountered` in the existing M001C census JSON. **This requires no new scan** — the census already recorded it.
+2. If `.git` appears, treat that material as a potential M001A evidence source rather than as cache.
+3. Carry this caution into every future share census.
+
+**Do not delete or quarantine anything in the excluded bucket on the strength of its label.**
