@@ -25,7 +25,7 @@ This tooling does **not** reopen the G3/G4 build ladder, and it is not governed 
 | File | Purpose |
 | --- | --- |
 | `NAS_READONLY_CENSUS.py` | The census. Standard library only, read-only by construction |
-| `nas_census_selftest.py` | 30-assertion self-test against a synthetic fixture |
+| `nas_census_selftest.py` | Filesystem-aware self-test against a synthetic fixture (33 required assertions) |
 | `NAS_CENSUS_RUNBOOK.md` | Exact Mac mini execution instructions |
 | `NAS_CENSUS_OUTPUT_SCHEMA.json` | JSON Schema for `<OUTPUT_DIR>/nas_census.json` |
 | `NAS_CENSUS_SAFETY.md` | Exclusions, symlink and permission behaviour, and the read-only proof |
@@ -33,8 +33,10 @@ This tooling does **not** reopen the G3/G4 build ladder, and it is not governed 
 ## Quick start
 
 ```bash
-python3 nas_census_selftest.py      # expect: 30 passed, 0 failed, 0 skipped
+python3 nas_census_selftest.py      # gate: SELFTEST = FULL_PASS
 ```
+
+On macOS expect `REQUIRED : 32 passed, 0 failed` with one platform skip and one optional skip. On Linux, `33 passed`. The gate is `SELFTEST = FULL_PASS` — zero *required* failures.
 
 Then follow `NAS_CENSUS_RUNBOOK.md`. Do not run as root.
 

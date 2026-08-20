@@ -57,9 +57,34 @@ shasum -a 256 NAS_READONLY_CENSUS.py
 python3 nas_census_selftest.py
 ```
 
-Expect `RESULT: 30 passed, 0 failed, 0 skipped`.
+**On the Mac mini, expect exactly this:**
 
-This builds a synthetic fixture in a temp directory, runs the census against it, and proves — among other things — that `@eaDir` thumbnails never contaminate image counts, that symlinks are recorded but not traversed, and that **no fixture file is modified**. If this fails, stop and report it. Do not proceed to the NAS.
+```
+fixture filesystem: case-INsensitive  ·  platform=darwin
+...
+REQUIRED : 32 passed, 0 failed
+SKIPPED  : 1 platform (invariant covered elsewhere), 1 optional (not a safety result)
+SELFTEST = FULL_PASS
+```
+
+**The gate is the last line: `SELFTEST = FULL_PASS`**, which means zero *required* failures. Do not proceed to the NAS without it.
+
+The two skips are expected on a stock Mac and are **not** safety failures:
+
+| Skip | Kind | Why |
+| --- | --- | --- |
+| `case collision detected on disk` | platform | macOS is case-insensitive, so `Photo.JPG` and `photo.jpg` cannot coexist. The fixture omits the pair rather than silently collapsing it, and the invariant is covered by two pure-function assertions that run everywhere |
+| `output conforms to NAS_CENSUS_OUTPUT_SCHEMA.json` | optional | `jsonschema` is not installed. Purely a documentation check; install it with `pip3 install jsonschema` if you want it to run |
+
+On a case-sensitive filesystem (Linux) the first skip becomes a passing assertion and the count is `33 passed`.
+
+The self-test builds a synthetic fixture in a temp directory, runs the census against it, and proves — among other things — that `@eaDir` thumbnails never contaminate image counts, that symlinks are recorded but not traversed, and that **no fixture file is modified**.
+
+To exercise the macOS code path from a case-sensitive machine:
+
+```bash
+python3 nas_census_selftest.py --assume-case-insensitive
+```
 
 ---
 
@@ -163,7 +188,8 @@ These are carried forward from the recovered prior work (PR #1) and matter for h
 3. **File identity is path-only over SMB.** Established in `docs/02-specification/file-identity-model.md:241,248`. This census does not depend on inode identity, but any *later* de-duplication must not either.
 4. **Unicode normalization.** macOS presents NFD; the NAS stores what it was given. `non_nfc_name` counts are indicative, not authoritative, when measured through an SMB mount.
 5. **Apparent bytes, not disk usage.** Totals are `st_size` sums. Sparse files, compression, and block overhead are not reflected.
-6. **Permission-denied areas are recorded, never skipped silently.** Check `hazards.permission_denied` before treating any total as complete — this is the `record_unresolved_do_not_fail_silently` policy from the recovered exclusions config.
+6. **Case collisions are a real hazard here.** The NAS filesystem is normally case-sensitive; macOS normally is not. If a share holds both `Photo.JPG` and `photo.jpg`, **they cannot both survive a copy to the Mac.** Each root reports a read-only `filesystem.case_sensitivity` probe so you can tell which side is which; check the `case_collision` hazard before planning any copy.
+7. **Permission-denied areas are recorded, never skipped silently.** Check `hazards.permission_denied` before treating any total as complete — this is the `record_unresolved_do_not_fail_silently` policy from the recovered exclusions config.
 
 ---
 

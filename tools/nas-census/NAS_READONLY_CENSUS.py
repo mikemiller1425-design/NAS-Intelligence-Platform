@@ -40,8 +40,8 @@ import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 
-CENSUS_TOOL_VERSION = "1.0.0"
-CENSUS_SCHEMA_VERSION = "1.0.0"
+CENSUS_TOOL_VERSION = "1.1.0"
+CENSUS_SCHEMA_VERSION = "1.1.0"
 
 # --------------------------------------------------------------------------
 # Exclusions carried forward from the historical work.
@@ -120,6 +120,69 @@ def categorize(ext: str) -> str:
     return _EXT_TO_CATEGORY.get(ext, "other")
 
 
+def find_case_collisions(names) -> list:
+    """Group names that collide when NFC-normalised and case-folded.
+
+    Pure function over a directory listing — no filesystem access. Extracted so
+    the invariant can be tested on any platform, including one whose own
+    filesystem cannot hold two such names at once (see NAS_CENSUS_SAFETY.md).
+
+    Returns a list of sorted name-groups, each with 2+ members.
+    """
+    folded = defaultdict(list)
+    for name in names:
+        folded[unicodedata.normalize("NFC", name).casefold()].append(name)
+    return [sorted(group) for group in folded.values() if len(group) > 1]
+
+
+def probe_case_sensitivity(root: str, max_dirs: int = 20) -> tuple:
+    """Determine whether the scanned filesystem is case-sensitive. READ-ONLY.
+
+    Finds an existing entry whose name contains a letter, then lstats the
+    case-swapped name. If it resolves to the same inode the filesystem folded
+    the case; if it does not exist the filesystem is case-sensitive. Nothing is
+    created, modified, or removed.
+
+    Returns (verdict, basis) where verdict is one of
+    "case_sensitive" | "case_insensitive" | "undetermined".
+    """
+    queue, examined = [root], 0
+    while queue and examined < max_dirs:
+        current = queue.pop(0)
+        examined += 1
+        try:
+            with os.scandir(current) as it:
+                entries = list(it)
+        except OSError:
+            continue
+        for entry in entries:
+            name = entry.name
+            swapped = name.swapcase()
+            if swapped == name:
+                continue          # no cased letters to flip
+            try:
+                original = os.lstat(entry.path)
+            except OSError:
+                continue
+            probe_path = os.path.join(current, swapped)
+            basis = os.path.relpath(entry.path, root)
+            try:
+                probed = os.lstat(probe_path)
+            except FileNotFoundError:
+                return "case_sensitive", basis
+            except OSError:
+                continue
+            same = (probed.st_dev, probed.st_ino) == (original.st_dev, original.st_ino)
+            return ("case_insensitive" if same else "case_sensitive"), basis
+        for entry in entries:
+            try:
+                if entry.is_dir(follow_symlinks=False) and entry.name not in EXCLUDED_DIR_NAMES:
+                    queue.append(entry.path)
+            except OSError:
+                continue
+    return "undetermined", None
+
+
 class Hazards:
     """Bounded hazard collector. Counts everything, samples up to a cap."""
 
@@ -166,6 +229,8 @@ class RootCensus:
         self.observed_path = None
         self.accessible = False
         self.error = None
+        self.case_sensitivity = "undetermined"
+        self.case_probe_basis = None
 
         self.file_count = 0
         self.dir_count = 0
@@ -204,6 +269,15 @@ class RootCensus:
             "observed_path": self.observed_path,
             "accessible": self.accessible,
             "error": self.error,
+            "filesystem": {
+                "case_sensitivity": self.case_sensitivity,
+                "probe_basis": self.case_probe_basis,
+                "note": (
+                    "Read-only probe. A case_collision hazard can only occur on a "
+                    "case_sensitive source, and only matters when the destination "
+                    "is case_insensitive (as macOS normally is)."
+                ),
+            },
             "totals": {
                 "file_count": self.file_count,
                 "directory_count": self.dir_count,
@@ -286,6 +360,7 @@ def census_root(rc: RootCensus, args) -> None:
         return
     rc.accessible = True
     root_real = rc.observed_path
+    rc.case_sensitivity, rc.case_probe_basis = probe_case_sensitivity(root)
 
     hz = rc.hazards
     stack = [(root, 0)]
@@ -307,15 +382,11 @@ def census_root(rc: RootCensus, args) -> None:
         # Case-insensitive collision check, per directory. macOS is normally
         # case-insensitive while the NAS filesystem is not, so two names that
         # differ only in case cannot coexist after a copy to a Mac.
-        folded: dict[str, list[str]] = defaultdict(list)
-        for e in entries:
-            folded[unicodedata.normalize("NFC", e.name).casefold()].append(e.name)
-        for names in folded.values():
-            if len(names) > 1:
-                hz.add("case_collision", {
-                    "directory": os.path.relpath(current, root),
-                    "names": sorted(names),
-                })
+        for names in find_case_collisions([e.name for e in entries]):
+            hz.add("case_collision", {
+                "directory": os.path.relpath(current, root),
+                "names": names,
+            })
 
         for entry in sorted(entries, key=lambda e: e.name):
             name = entry.name

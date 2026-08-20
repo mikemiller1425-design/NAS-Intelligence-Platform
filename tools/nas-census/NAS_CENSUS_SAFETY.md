@@ -1,15 +1,15 @@
 # NAS Census Safety
 
-**Subject:** `NAS_READONLY_CENSUS.py` v1.0.0
+**Subject:** `NAS_READONLY_CENSUS.py` v1.1.0
 **Claim:** the census reads NAS metadata and writes nothing to the NAS.
 
 Verify what you received before running it (`shasum -a 256 <file>`):
 
 | Artifact | SHA-256 |
 | --- | --- |
-| `NAS_READONLY_CENSUS.py` | `2cc2ff172549ec01519ecf2e3298fe4ed9c4ce9aa79df4778823845664527df5` |
-| `nas_census_selftest.py` | `2360c789883b274d3195f6a5cc7a52d9856e0cfd962b4e91ff27b25451c7b03a` |
-| `NAS_CENSUS_OUTPUT_SCHEMA.json` | `11ed225a2b985f3466329ca379b66877e63edd15875191ac827550147324517c` |
+| `NAS_READONLY_CENSUS.py` | `1823748add9270cbae26313843f0e58827cb0d89a26a2dae7dbc77febd3f2cdb` |
+| `nas_census_selftest.py` | `6bc31303f2f264d2ca19142bce69e23527f861bedc66be00b754685e83e6c0dd` |
+| `NAS_CENSUS_OUTPUT_SCHEMA.json` | `e672eee11284172ee1fbe8f21359f87d278a9deacd5d931dc0bb523dfa23a67a` |
 
 This document states the claim precisely, then proves it. Every command below is reproducible against the committed file.
 
@@ -36,16 +36,16 @@ Stronger — the complete set of `os.*` calls in the file:
 
 | Call | Count | Effect |
 | --- | --- | --- |
-| `os.path.relpath` | 4 | pure string |
+| `os.path.relpath` | 5 | pure string |
+| `os.scandir` | 4 | read |
 | `os.path.realpath` | 4 | read |
-| `os.scandir` | 3 | read |
-| `os.path.join` | 2 | pure string |
+| `os.path.join` | 3 | pure string |
+| `os.lstat` | 3 | read |
 | `os.readlink` | 1 | read |
 | `os.path.splitext` | 1 | pure string |
 | `os.path.normpath` | 1 | pure string |
 | `os.path.exists` | 1 | read |
 | `os.path.basename` | 1 | pure string |
-| `os.lstat` | 1 | read |
 | **`os.makedirs`** | **1** | **write — output dir only** |
 
 Nothing that mutates a file appears anywhere. `shutil` is not imported.
@@ -147,12 +147,14 @@ A root that is *itself* a symlink is refused outright rather than resolved silen
 root is a symlink; refusing to traverse it. Pass the real path.
 ```
 
-Both risks are covered by the self-test — an external link to a directory holding a file that must never be counted, and an internal link to `photos/` that would double-count if followed:
+Both risks are covered by the self-test, measured against **unique markers** rather than grand totals — so an unrelated counting discrepancy can never masquerade as a symlink-traversal failure:
 
 ```
-[PASS] external symlink not traversed                    outside file of 999 B absent from totals
-[PASS] internal symlink not traversed (no double count)  images=5, not 10 — photos/ counted once
+[PASS] external symlink not traversed                    .outsideonly (exists only beyond link_external) absent from 14 extensions
+[PASS] internal symlink not traversed (no double count)  .dng count=1; link_internal -> photos/ would make it 2
 ```
+
+The `.outsideonly` extension exists **only** beyond `link_external`, and `.dng` exists exactly once inside `photos/`. Either symlink being traversed changes one of those two numbers and nothing else.
 
 Directory traversal uses an explicit stack rather than `os.walk`, so there is no `followlinks` parameter to get wrong, and deep trees cannot exhaust the recursion limit.
 
@@ -249,9 +251,74 @@ Excluded by mission scope, not by oversight:
 
 ---
 
-## 11. Self-test summary
+## 11. Filesystem case behaviour
 
-`python3 nas_census_selftest.py` — **30 assertions, 0 failures** when run unprivileged.
+Each root records a read-only probe:
+
+```json
+"filesystem": { "case_sensitivity": "case_sensitive", "probe_basis": "notes" }
+```
+
+The probe takes an existing entry whose name contains a letter, then `lstat`s the case-swapped name. Same inode means the filesystem folded the case; `FileNotFoundError` means it did not. **Nothing is created, modified, or removed** — it is two `lstat` calls against names that already exist or do not.
+
+This matters for interpreting the `case_collision` hazard, which is only meaningful when the **source** is case-sensitive and the **destination** is not:
+
+| Source | Destination | Consequence |
+| --- | --- | --- |
+| case-sensitive (NAS) | case-insensitive (macOS) | **`Photo.JPG` and `photo.jpg` cannot both land.** One overwrites the other |
+| case-sensitive | case-sensitive | both survive |
+| case-insensitive | anything | the pair cannot exist at source |
+
+A Synology volume is normally case-sensitive and macOS normally is not, so this is a live migration hazard rather than a theoretical one.
+
+## 12. Platform compatibility of the self-test
+
+The fixture adapts to the filesystem it is built on, because some conditions **cannot exist** on some filesystems.
+
+macOS (APFS and HFS+) is case-**insensitive** and case-preserving. A fixture containing both `Photo.JPG` and `photo.jpg` cannot exist there: the second write lands on the first file, which keeps the first name and takes the second content. Building it blindly silently removes one file and corrupts every downstream count — this is exactly the M001B preflight failure, diagnosed in §12.1.
+
+Where the on-disk form of a condition cannot exist:
+
+1. the fixture **omits** the impossible pair rather than creating a corrupted tree;
+2. expectations are derived from the fixture **actually built**, never hardcoded;
+3. the on-disk assertion is reported as a **platform skip** with its reason;
+4. the underlying invariant is still tested — through `find_case_collisions`, the pure function the census itself uses.
+
+`find_case_collisions(names)` takes a directory listing and returns colliding groups. It touches no filesystem, so the invariant is testable everywhere, including where the condition cannot be staged. Two assertions cover it on every platform: exact grouping, and NFC-normalisation before folding, so NFD and NFC spellings of one name are recognised as colliding.
+
+`--assume-case-insensitive` forces the case-insensitive branch on any host, so the macOS code path can be exercised from a case-sensitive machine.
+
+### 12.1 The M001B preflight failure
+
+The Mac mini reported `23 passed, 6 failed, 1 skipped` against v1.0.0. All six failures had **one** root cause — the colliding pair collapsing into a single file:
+
+| Symptom | Cause |
+| --- | --- |
+| file count 20, expected 21 | one file fewer on disk |
+| bytes 8060, expected 8171 | delta of exactly **111** — `Photo.JPG`'s size |
+| images 4, expected 5 | the collapsed file was an image |
+| case collision not detected | the pair cannot coexist, so there was nothing to detect |
+| external symlink not traversed | asserted `totals == expected`; failed on the byte delta, not on symlinks |
+| internal symlink not traversed | asserted image count; failed on the image delta, not on symlinks |
+| 50 entries hashed, not 51 | one file fewer |
+
+The last two were **cascading failures of a weak assertion**, not real defects: both used a grand total as a proxy for symlink behaviour. They now measure unique markers instead (§6).
+
+Reproduced by forcing the case-insensitive branch, which yields the Mac's exact figures — 20 files, 8060 bytes, 50 hashed entries — and passes.
+
+## 13. Self-test summary
+
+`python3 nas_census_selftest.py` — **33 required assertions, 0 failures** on a case-sensitive filesystem run unprivileged; **32 required, 0 failures** on macOS, where one assertion becomes a platform skip.
+
+The runner separates three outcomes, so an absent optional dependency can never be mistaken for a safety failure:
+
+```
+REQUIRED : n passed, 0 failed
+SKIPPED  : p platform (invariant covered elsewhere), o optional (not a safety result)
+SELFTEST = FULL_PASS
+```
+
+`SELFTEST = FULL_PASS` means **zero required failures**. A missing `jsonschema` is an *optional* skip. A condition the host filesystem cannot represent is a *platform* skip, and every platform skip has a covering assertion that tests the same invariant by other means.
 
 The two that matter most:
 
