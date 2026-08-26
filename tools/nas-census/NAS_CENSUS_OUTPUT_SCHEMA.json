@@ -1,0 +1,603 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mikemiller1425-design/NAS-Intelligence-Platform/tools/nas-census/NAS_CENSUS_OUTPUT_SCHEMA.json",
+  "title": "NAS Read-Only Census Output",
+  "description": "Machine-readable output of NAS_READONLY_CENSUS.py (4O NAS-M001B). Metadata only: no file contents are read, nothing is hashed, no duplicate analysis is performed, and no symlink is followed. Schema 1.1.0 adds the per-root `filesystem` case-sensitivity probe. Root classification (LEGACY / KEEP_ACTIVE / SYSTEM / UNKNOWN) is an operator decision and is never assigned by the tool.",
+  "type": "object",
+  "required": [
+    "census_schema_version",
+    "tool",
+    "run",
+    "exclusions",
+    "summary",
+    "roots",
+    "classification"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "census_schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Version of this schema the document conforms to."
+    },
+    "tool": {
+      "type": "object",
+      "description": "Identity and posture of the producing tool. The four boolean fields are the machine-readable read-only assertion.",
+      "required": [
+        "name",
+        "version",
+        "mission",
+        "mode",
+        "content_read",
+        "hashing_performed",
+        "duplicate_analysis_performed",
+        "symlinks_followed"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "NAS_READONLY_CENSUS.py"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "mission": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "const": "read-only metadata census"
+        },
+        "content_read": {
+          "const": false,
+          "description": "Always false. File contents are never opened."
+        },
+        "hashing_performed": {
+          "const": false,
+          "description": "Always false. Deferred to a later mission."
+        },
+        "duplicate_analysis_performed": {
+          "const": false,
+          "description": "Always false. Deferred to a later mission."
+        },
+        "symlinks_followed": {
+          "const": false,
+          "description": "Always false. Symlinks are recorded, never traversed."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "started_utc",
+        "finished_utc",
+        "python_version",
+        "platform",
+        "os_name",
+        "hostname_recorded",
+        "options"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "started_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "python_version": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "os_name": {
+          "type": "string"
+        },
+        "hostname_recorded": {
+          "const": false,
+          "description": "Always false. A private hostname is a Class A value under docs/05-governance/path-policy.md and is deliberately never captured."
+        },
+        "options": {
+          "type": "object",
+          "required": [
+            "large_file_bytes",
+            "deep_path_depth",
+            "top_extensions",
+            "measure_excluded"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "large_file_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "deep_path_depth": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "top_extensions": {
+              "type": "integer"
+            },
+            "measure_excluded": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "description": "Exclusion set actually applied, recorded so a census can be reproduced or audited.",
+      "required": [
+        "source",
+        "directory_names",
+        "file_names",
+        "appledouble_prefix",
+        "policy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "directory_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "file_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "appledouble_prefix": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "Grand totals across accessible roots. User material only \u2014 excluded system material is reported in its own fields and is never added in.",
+      "required": [
+        "roots_requested",
+        "roots_accessible",
+        "roots_inaccessible",
+        "file_count",
+        "directory_count",
+        "apparent_bytes",
+        "no_extension_count",
+        "excluded_file_count",
+        "excluded_apparent_bytes",
+        "distinct_extensions",
+        "categories",
+        "hazard_counts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "roots_requested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "roots_accessible": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "roots_inaccessible": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "directory_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "apparent_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Sum of st_size. Apparent size, not allocated blocks."
+        },
+        "no_extension_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excluded_file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excluded_apparent_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "distinct_extensions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "categories": {
+          "$ref": "#/$defs/categoryBlock"
+        },
+        "hazard_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "roots": {
+      "type": "array",
+      "description": "One entry per requested top-level share/root, in request order.",
+      "items": {
+        "$ref": "#/$defs/root"
+      }
+    },
+    "classification": {
+      "type": "object",
+      "description": "Placeholder for the operator's later decision. The tool never populates 'assigned'.",
+      "required": [
+        "note",
+        "allowed_values",
+        "assigned"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "allowed_values": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "LEGACY",
+              "KEEP_ACTIVE",
+              "SYSTEM",
+              "UNKNOWN"
+            ]
+          }
+        },
+        "assigned": {
+          "type": "null",
+          "description": "Always null. Classifying a root is an operator decision, explicitly out of scope for NAS-M001B."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "categoryBlock": {
+      "type": "object",
+      "description": "Extension-driven rollups. No content inspection is used to assign a category.",
+      "required": [
+        "image",
+        "video",
+        "markdown",
+        "csv",
+        "json",
+        "python",
+        "other"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "$ref": "#/$defs/countBytes"
+        },
+        "video": {
+          "$ref": "#/$defs/countBytes"
+        },
+        "markdown": {
+          "$ref": "#/$defs/countBytes"
+        },
+        "csv": {
+          "$ref": "#/$defs/countBytes"
+        },
+        "json": {
+          "$ref": "#/$defs/countBytes"
+        },
+        "python": {
+          "$ref": "#/$defs/countBytes"
+        },
+        "other": {
+          "$ref": "#/$defs/countBytes"
+        }
+      }
+    },
+    "countBytes": {
+      "type": "object",
+      "required": [
+        "count",
+        "bytes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "root": {
+      "type": "object",
+      "required": [
+        "name",
+        "given_path",
+        "observed_path",
+        "accessible",
+        "error",
+        "filesystem",
+        "totals",
+        "categories",
+        "extensions",
+        "excluded_system_material",
+        "hazards"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Share/root display name (basename of the given path)."
+        },
+        "given_path": {
+          "type": "string",
+          "description": "Path exactly as supplied on the command line."
+        },
+        "observed_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Canonical path via realpath, when resolvable."
+        },
+        "accessible": {
+          "type": "boolean"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Populated only when accessible is false."
+        },
+        "filesystem": {
+          "type": "object",
+          "description": "Read-only probe of the scanned filesystem's case behaviour. Nothing is created or modified to determine this.",
+          "required": [
+            "case_sensitivity",
+            "probe_basis",
+            "note"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "case_sensitivity": {
+              "enum": [
+                "case_sensitive",
+                "case_insensitive",
+                "undetermined"
+              ],
+              "description": "A case_collision hazard can only arise on a case_sensitive source, and only matters when the destination is case_insensitive (as macOS normally is)."
+            },
+            "probe_basis": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Root-relative path of the existing entry whose case-swapped name was probed. Null when undetermined."
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        },
+        "totals": {
+          "type": "object",
+          "required": [
+            "file_count",
+            "directory_count",
+            "apparent_bytes",
+            "max_depth",
+            "no_extension_count",
+            "no_extension_bytes"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "directory_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "apparent_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_depth": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "no_extension_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "no_extension_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "categories": {
+          "$ref": "#/$defs/categoryBlock"
+        },
+        "extensions": {
+          "type": "object",
+          "required": [
+            "distinct_count",
+            "shown",
+            "truncated",
+            "items"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "distinct_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shown": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "truncated": {
+              "type": "boolean",
+              "description": "True when --top-extensions cut the list short."
+            },
+            "items": {
+              "type": "array",
+              "description": "Sorted by bytes descending, then count descending, then extension.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "extension",
+                  "count",
+                  "bytes"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "extension": {
+                    "type": "string",
+                    "description": "Lowercased, including the leading dot."
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "excluded_system_material": {
+          "type": "object",
+          "description": "Synology/OS generated content. Never merged into the user totals, categories, or extension distribution.",
+          "required": [
+            "note",
+            "trees_skipped",
+            "file_count",
+            "apparent_bytes",
+            "directory_names_encountered",
+            "file_names_encountered"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "note": {
+              "type": "string"
+            },
+            "trees_skipped": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "file_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Zero unless --measure-excluded was passed, except for excluded loose files which are always counted."
+            },
+            "apparent_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "directory_names_encountered": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "file_names_encountered": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "hazards": {
+          "type": "object",
+          "description": "Conditions that could make a later copy or migration unsafe. Each list is capped at 200 samples; 'truncated' marks a capped list while 'count' remains exact.",
+          "additionalProperties": {
+            "$ref": "#/$defs/hazard"
+          },
+          "propertyNames": {
+            "enum": [
+              "permission_denied",
+              "unreadable_entry",
+              "symlink_internal",
+              "symlink_external",
+              "symlink_broken",
+              "hard_link_member",
+              "non_nfc_name",
+              "case_collision",
+              "risky_characters",
+              "long_component",
+              "long_path",
+              "deep_path",
+              "large_file",
+              "zero_byte_file",
+              "appledouble_sidecar",
+              "special_file"
+            ]
+          }
+        }
+      }
+    },
+    "hazard": {
+      "type": "object",
+      "required": [
+        "count",
+        "samples_shown",
+        "truncated",
+        "samples"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Exact total, never truncated."
+        },
+        "samples_shown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}
