@@ -112,3 +112,9 @@ If authorized, M001D would permit **only** a read-only census of `/Volumes/80_AR
 ```
 4O_STATE = WAITING_NEXT_SHARE_AUTHORIZATION
 ```
+
+---
+
+## Outcome
+
+**Authorized as M001D on 2026-08-21** by the Founder ("authorize M001D for 80_ARCHIVE"). The recommendation above is preserved unchanged as the basis for that decision; the authorization itself is recorded in `M001D_SECOND_SHARE_CENSUS_AUTHORIZATION.md`.
