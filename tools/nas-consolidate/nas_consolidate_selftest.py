@@ -201,7 +201,16 @@ def main():
         r.check("dry run left every source intact",
                 {**tree(s1), **tree(s2)} == before, f"{len(before)} files unchanged")
 
-        # 8 — real execution
+        # 8a — live execute refuses a destination root that does not exist
+        p = run(["execute", "--execute", "--i-understand", "--quiet",
+                 "--state-dir", state, "--dest", dest], expect_ok=False)
+        r.check("refuses live execute when destination root is absent",
+                p.returncode != 0 and "REFUSING" in (p.stdout + p.stderr),
+                "typo'd --dest cannot silently create a tree")
+        r.check("refused live run created nothing", not os.path.exists(dest))
+
+        # 8b — operator creates the destination root, then execution proceeds
+        os.makedirs(dest, exist_ok=True)
         run(["execute", "--execute", "--i-understand", "--quiet"] + common)
         after_src = {**tree(s1), **tree(s2)}
         placed = tree(dest)

@@ -480,6 +480,18 @@ def execute(args, st: State) -> dict:
         actions = [a for a in actions if a["bucket"] in args.only]
 
     live = bool(args.execute and args.i_understand)
+    if live:
+        # A typo in --dest must never silently conjure a new folder tree and
+        # move real files into it. The destination root is created by the
+        # operator, deliberately and once; the engine only fills it.
+        dest_root = planned["dest"]
+        if not os.path.isdir(dest_root):
+            sys.exit(
+                "REFUSING: destination root does not exist.\n"
+                f"  {dest_root}\n"
+                "Create it yourself first, then re-run. The engine fills a "
+                "destination root; it never creates one."
+            )
     done = st.completed_sources()
     st.open_journal()
     st.record({"event": "run_start", "engine": ENGINE_VERSION,

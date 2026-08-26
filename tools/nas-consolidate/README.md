@@ -81,7 +81,7 @@ Pause and stop are honoured between files — never mid-copy — so the journal 
 ## Before you run it live
 
 1. **Confirm snapshot coverage in DSM.** Copy-verify-delete is careful, but a snapshot is the only true undo.
-2. **Create the destination root yourself in DSM.** The engine never creates a share.
+2. **Create the destination root yourself.** The engine refuses live execution if the destination root does not already exist, so a typo in `--dest` cannot silently conjure a folder tree and move real files into it. On a Synology, a folder at the *NAS root* means a **shared folder**, created in DSM → Control Panel → Shared Folder — not a `mkdir`, which SMB will not permit at the volume root.
 3. **Check free space** — the destination needs room for the consolidated corpus. `50_MEDIA` reports ~20 MiB free (OBS-001) and cannot host it.
 4. **Do not run as root.** Unprivileged means the OS itself limits the blast radius.
 5. **Run DISCOVER across everything first**, read the numbers, then choose your in-scope shares.
